@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<title>Permainan Darab Wang Tahun 5</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #eef3ff;
+    text-align: center;
+}
+
+.container {
+    background: #ffffff;
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+h1 {
+    color: #003366;
+}
+
+#question {
+    margin: 20px 0;
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+input, textarea {
+    width: 90%;
+    padding: 10px;
+    font-size: 1rem;
+    margin-top: 10px;
+}
+
+textarea {
+    height: 120px;
+    font-family: monospace;
+}
+
+button {
+    padding: 10px 20px;
+    margin-top: 10px;
+    font-size: 1rem;
+    background: #0066cc;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #004c99;
+}
+
+#feedback {
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+#score {
+    margin-top: 10px;
+    font-size: 1.1rem;
+}
+
+/* MODAL */
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content {
+    background: white;
+    width: 90%;
+    max-width: 420px;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+.hidden {
+    display: none;
+}
+canvas {
+    border: 2px solid #003366;
+    border-radius: 6px;
+    background: #fff;
+    cursor: crosshair;
+    touch-action: none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- POPUP -->
+<div id="startModal" class="modal">
+    <div class="modal-content">
+        <h2>Arahan Permainan</h2>
+        <p>
+            ✔ Jawapan betul = <b>1 markah</b><br>
+            ✔ Jalan kerja betul = <b>1 markah</b><br><br>
+            ⚠️ Jalan kerja WAJIB ditulis dalam bentuk lazim.
+        </p>
+        <button onclick="startGame()">MULA PERMAINAN</button>
+    </div>
+</div>
+
+<div class="container">
+    <h1>Permainan Darab Wang Tahun 5</h1>
+    <h2>(Aktiviti Berkumpulan)</h2>
+    <div id="question">Tekan MULA PERMAINAN</div>
+
+    <input type="number" id="answer" placeholder="Jawapan akhir (RM)">
+
+    <p><b>Jalan Kerja (Tulis secara lukisan):</b></p>
+
+    <canvas id="drawingPad" width="350" height="200"></canvas><br>
+
+    <button onclick="clearCanvas()">Padam Jalan Kerja</button>
+    <br>
+    <button onclick="checkAnswer()">Hantar</button>
+
+    <div id="feedback"></div>
+    <div id="score">Skor: 0 | Aras: 1</div>
+</div>
+
+<script>
+let correctAnswer = 0;
+let score = 0;
+let level = 1;
+let currentIndex = 0;
+
+/* ================= SOALAN KBAT DARAB ================= */
+const kbatQuestions = [
+    {
+        text: `Sebuah syarikat mempunyai 3 gudang.
+        Harga sebuah mesin ialah RM48,750.
+        Gudang kedua menyimpan 16 mesin.
+        Syarikat hanya membeli mesin di gudang kedua.
+        Berapakah jumlah kos mesin yang dibeli?`,
+        wang: 48750,
+        faktor: 16
+    },
+    {
+        text: `Harga sebuah meja guru ialah RM2,850.
+        Sekolah mempunyai beberapa aras bangunan.
+        Kesemua Guru di sekolah tersebut mempunyai 56 orang.
+        21 daripadanya adalah guru biasa dan
+        terdapat 14 guru kanan.
+        Guru Besar hanya meluluskan hanya guru kanan sahaja menerima meja.
+        Berapakah jumlah nilai sumbangan meja guru?`,
+        wang: 2850,
+        faktor: 14
+    },
+    {
+        text: `Sebuah syarikat percetakan menyediakan pek alat tulis.
+        Setiap pek mengandungi 12 set alat tulis.
+        Harga sebuah set alat tulis ialah RM1,850.
+        Sebanyak 15 pek telah dihantar ke sekolah.
+        Berapakah jumlah nilai alat tulis yang dihantar?`,
+        values: [1850, 12, 15]
+    },
+    {
+        text: `Sebuah kilang menghasilkan kotak produk.
+        Setiap kotak mengandungi 8 unit produk.
+        Harga sebuah unit produk ialah RM3,750.
+        Kilang menghasilkan 20 kotak yang menepati piawaian.
+        Berapakah jumlah nilai produk yang layak dijual?`,
+        values: [3750, 8, 20]
+    },
+    {
+        text: `Sebuah syarikat menghantar kotak komputer riba.
+        Setiap kotak mengandungi 6 unit komputer riba.
+        Harga sebuah komputer riba ialah RM4,200.
+        Sebanyak 18 kotak dihantar.
+        Berapakah jumlah kos keseluruhan komputer riba tersebut?`,
+        values: [4200, 6, 18]
+    },
+    {
+        text: `Harga sebuah buku panduan ialah RM18,400.
+        Buku dicetak dalam beberapa kotak.
+        Sebanyak 27 buku dihantar ke cawangan utama.
+        Berapakah jumlah kos buku tersebut?`,
+        wang: 18400,
+        faktor: 27
+    },
+    {
+        text: `Harga sebuah kerusi pejabat ialah RM7,650.
+        Kilang beroperasi selama 8 jam sehari.
+        Kilang menghasilkan 36 kerusi yang menepati piawaian.
+        Berapakah jumlah nilai kerusi tersebut?`,
+        wang: 7650,
+        faktor: 36
+    },
+    {
+        text: `Harga sebuah lori kontena ialah RM94,500.
+        Syarikat mempunyai beberapa jenis kenderaan lain.
+        Hanya lori kontena digunakan untuk penghantaran.
+        Sebanyak 18 lori kontena digunakan.
+        Berapakah jumlah kos lori tersebut?`,
+        wang: 94500,
+        faktor: 18
+    }
+];
+
+/* ================= GAME FLOW ================= */
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+function startGame() {
+    shuffleArray(kbatQuestions); // RAWAK SOALAN
+    currentIndex = 0;
+    score = 0;
+    level = 1;
+
+    document.getElementById("score").textContent =
+        `Skor: ${score} | Aras: ${level}`;
+
+    document.getElementById("startModal").classList.add("hidden");
+    loadQuestion();
+}
+
+function loadQuestion() {
+    const q = kbatQuestions[currentIndex];
+
+    correctAnswer = q.values
+        ? q.values.reduce((a, b) => a * b)
+        : q.wang * q.faktor;
+
+    document.getElementById("question").innerHTML =
+        `<strong>Soalan :</strong><br><br>${q.text}`;
+
+    document.getElementById("answer").value = "";
+    document.getElementById("feedback").textContent = "";
+    clearCanvas();
+}
+
+function checkAnswer() {
+    const userAnswer = Number(document.getElementById("answer").value);
+
+    if (!hasDrawing) {
+        document.getElementById("feedback").textContent =
+            "⚠️ Sila tunjukkan jalan kerja dalam bentuk lazim sebelum hantar.";
+        return;
+    }
+
+    let mark = 0;
+    if (userAnswer === correctAnswer) mark++;
+    if (hasDrawing) mark++;
+
+    score += mark;
+
+    document.getElementById("feedback").innerHTML =
+        `Jawapan: ${userAnswer === correctAnswer ? "✔ Betul" : "✘ Salah"}<br>
+         Jalan kerja: ✔ Ditunjukkan<br>
+         Markah soalan ini: ${mark} / 2`;
+
+    if (score >= 6) level = 2;
+    if (score >= 12) level = 3;
+
+    document.getElementById("score").textContent =
+        `Skor: ${score} | Aras: ${level}`;
+
+    currentIndex++;
+    if (currentIndex >= kbatQuestions.length) {
+        document.getElementById("question").innerHTML =
+            `<strong>🎉 Tamat!</strong><br>Perbincangan kumpulan selesai.`;
+        return;
+    }
+
+    setTimeout(loadQuestion, 1200);
+}
+
+/* ================= CANVAS ================= */
+const canvas = document.getElementById("drawingPad");
+const ctx = canvas.getContext("2d");
+
+let drawing = false;
+let hasDrawing = false;
+
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", draw);
+canvas.addEventListener("mouseup", stopDraw);
+canvas.addEventListener("mouseleave", stopDraw);
+
+canvas.addEventListener("touchstart", startDraw);
+canvas.addEventListener("touchmove", draw);
+canvas.addEventListener("touchend", stopDraw);
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches) {
+        return {
+            x: e.touches[0].clientX - rect.left,
+            y: e.touches[0].clientY - rect.top
+        };
+    }
+    return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+    };
+}
+
+function startDraw(e) {
+    e.preventDefault();
+    drawing = true;
+    hasDrawing = true;
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+}
+
+function draw(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.stroke();
+}
+
+function stopDraw() {
+    drawing = false;
+}
+
+function clearCanvas() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawing = false;
+}
+</script>
+
+</body>
+</html>
